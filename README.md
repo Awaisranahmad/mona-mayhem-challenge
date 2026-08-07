@@ -9,7 +9,7 @@ I have implemented a **Cyberpunk Retro-Neon** design system. By creating a `.git
 - **Primary Color:** Neon Pink (#FF00FF) with glow effects.
 - **Secondary Color:** Neon Cyan (#00FFFF).
 - **Background:** Dark Space (#0D0221).
-- **Layout:** Strictly CSS Grid.
+- **Layout:** Strictly CSS Grid.ds
 - **Font:** Futuristic sans-serif.
 - **Special Rule:** Add retro-arcade sound effect comments in the code.
 
