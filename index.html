@@ -44,7 +44,7 @@
             font-size: 4rem;
             font-weight: 900;
             color: #FF00FF;
-            text-shadow: 
+            text-shadow:
                 0 0 10px #FF00FF,
                 0 0 20px #FF00FF,
                 0 0 30px #FF00FF;
@@ -54,14 +54,14 @@
 
         @keyframes flicker {
             0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% {
-                text-shadow: 
+                text-shadow:
                     0 0 10px #FF00FF,
                     0 0 20px #FF00FF,
                     0 0 30px #FF00FF;
                 opacity: 1;
             }
             20%, 24%, 55% {
-                text-shadow: 
+                text-shadow:
                     0 0 5px #FF00FF,
                     0 0 10px #FF00FF;
                 opacity: 0.8;
@@ -130,6 +130,11 @@
             display: inline-block;
         }
 
+        .btn:focus-visible {
+            outline: 3px solid #00FFFF;
+            outline-offset: 3px;
+        }
+
         .btn-primary {
             color: #FF00FF;
             border-color: #FF00FF;
@@ -180,6 +185,70 @@
             pointer-events: none;
         }
 
+        /* Main menu overlay — same neon grid system, hidden until opened. */
+        .menu-overlay {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: rgba(13, 2, 33, 0.85);
+            z-index: 10;
+        }
+
+        .menu-overlay[hidden] {
+            display: none;
+        }
+
+        .menu-panel {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+            padding: 2.5rem;
+            max-width: 420px;
+            width: calc(100% - 3rem);
+            text-align: center;
+            background: radial-gradient(circle at center, #1a0033 0%, #0D0221 100%);
+            border: 3px solid #00FFFF;
+            box-shadow: 0 0 30px #00FFFF, inset 0 0 20px rgba(0, 255, 255, 0.1);
+        }
+
+        .menu-title {
+            font-size: 2rem;
+            font-weight: 900;
+            color: #00FFFF;
+            text-shadow: 0 0 10px #00FFFF, 0 0 20px #00FFFF;
+            letter-spacing: 0.1em;
+        }
+
+        .menu-items {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1rem;
+        }
+
+        .menu-hint {
+            font-size: 0.85rem;
+            color: #00FFFF;
+            opacity: 0.8;
+            letter-spacing: 0.05em;
+        }
+
+        /* Respect users who prefer reduced motion: no flicker, no scan. */
+        @media (prefers-reduced-motion: reduce) {
+            .game-over-title {
+                animation: none;
+            }
+
+            .scan-line {
+                animation: none;
+            }
+
+            .btn {
+                transition: none;
+            }
+        }
+
         /* *explosion-sound* */
         @media (max-width: 600px) {
             .game-container {
@@ -207,44 +276,115 @@
 
     <div class="game-container">
         <!-- *beep-boop-sound* -->
-        <div class="game-over-title">GAME OVER</div>
+        <div class="game-over-title" id="gameTitle">GAME OVER</div>
 
         <div class="stats-section">
             <div class="stat-box">
                 <div class="stat-label">Final Score</div>
-                <div class="stat-value">9,250</div>
+                <div class="stat-value" id="scoreValue">9,250</div>
             </div>
             <div class="stat-box">
                 <div class="stat-label">Time Survived</div>
-                <div class="stat-value">2:45</div>
+                <div class="stat-value" id="timeValue">2:45</div>
             </div>
         </div>
 
-        <div class="message-section">
+        <div class="message-section" id="messageText" role="status">
             The neon lights fade as you fall... Better luck next time, player.
         </div>
 
         <div class="action-buttons">
             <!-- *restart-sound* -->
-            <button class="btn btn-primary" onclick="restartGame()">Restart Game</button>
+            <button class="btn btn-primary" id="restartButton" type="button">Restart Game</button>
             <!-- *menu-select-sound* -->
-            <button class="btn btn-secondary" onclick="mainMenu()">Main Menu</button>
+            <button class="btn btn-secondary" id="menuButton" type="button">Main Menu</button>
+        </div>
+    </div>
+
+    <div class="menu-overlay" id="menuOverlay" hidden>
+        <div class="menu-panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+            <div class="menu-title" id="menuTitle">MAIN MENU</div>
+            <div class="menu-items">
+                <button class="btn btn-primary" id="resumeButton" type="button">Resume</button>
+                <button class="btn btn-secondary" id="menuRestartButton" type="button">Restart Run</button>
+            </div>
+            <p class="menu-hint">Tip: press Esc to close this menu.</p>
         </div>
     </div>
 
     <script>
         // *arcade-music-plays*
+        var gameTitle = document.getElementById('gameTitle');
+        var scoreValue = document.getElementById('scoreValue');
+        var timeValue = document.getElementById('timeValue');
+        var messageText = document.getElementById('messageText');
+        var menuOverlay = document.getElementById('menuOverlay');
+        var menuButton = document.getElementById('menuButton');
+        var resumeButton = document.getElementById('resumeButton');
+
+        var runTimer = null;
+        var secondsSurvived = 0;
+        var score = 0;
+
+        function formatTime(totalSeconds) {
+            var minutes = Math.floor(totalSeconds / 60);
+            var seconds = totalSeconds % 60;
+            return minutes + ':' + String(seconds).padStart(2, '0');
+        }
+
+        function renderStats() {
+            scoreValue.textContent = score.toLocaleString('en-US');
+            timeValue.textContent = formatTime(secondsSurvived);
+        }
+
+        function tick() {
+            // *coin-collect-sound*
+            secondsSurvived += 1;
+            score += 5 + Math.floor(Math.random() * 10);
+            renderStats();
+        }
+
         function restartGame() {
             // *laser-beam-sound*
-            console.log('Game restarting...');
-            // Restart game logic here
+            closeMenu();
+            if (runTimer !== null) {
+                clearInterval(runTimer);
+            }
+            score = 0;
+            secondsSurvived = 0;
+            renderStats();
+            gameTitle.textContent = 'NEW RUN';
+            messageText.textContent = 'New run started — the neon city awaits. Survive as long as you can, player.';
+            runTimer = setInterval(tick, 1000);
+        }
+
+        function openMenu() {
+            // *menu-select-sound*
+            menuOverlay.hidden = false;
+            resumeButton.focus();
+        }
+
+        function closeMenu() {
+            if (menuOverlay.hidden) {
+                return;
+            }
+            menuOverlay.hidden = true;
+            menuButton.focus();
         }
 
         function mainMenu() {
-            // *swoosh-sound*
-            console.log('Returning to main menu...');
-            // Main menu navigation here
+            openMenu();
         }
+
+        document.getElementById('restartButton').addEventListener('click', restartGame);
+        document.getElementById('menuButton').addEventListener('click', mainMenu);
+        document.getElementById('resumeButton').addEventListener('click', closeMenu);
+        document.getElementById('menuRestartButton').addEventListener('click', restartGame);
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                closeMenu();
+            }
+        });
     </script>
 </body>
 </html>
