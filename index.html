@@ -274,7 +274,7 @@
     <!-- *power-down-sound* -->
     <div class="scan-line"></div>
 
-    <div class="game-container">
+    <div class="game-container" id="gameContainer">
         <!-- *beep-boop-sound* -->
         <div class="game-over-title" id="gameTitle">GAME OVER</div>
 
@@ -308,7 +308,7 @@
                 <button class="btn btn-primary" id="resumeButton" type="button">Resume</button>
                 <button class="btn btn-secondary" id="menuRestartButton" type="button">Restart Run</button>
             </div>
-            <p class="menu-hint">Tip: press Esc to close this menu.</p>
+            <p class="menu-hint">Run paused while this menu is open. Press Esc to resume.</p>
         </div>
     </div>
 
@@ -321,10 +321,15 @@
         var menuOverlay = document.getElementById('menuOverlay');
         var menuButton = document.getElementById('menuButton');
         var resumeButton = document.getElementById('resumeButton');
+        var menuRestartButton = document.getElementById('menuRestartButton');
+        var gameContainer = document.getElementById('gameContainer');
 
         var runTimer = null;
         var secondsSurvived = 0;
         var score = 0;
+        // True only when opening the menu paused a live run, so closing
+        // the menu knows whether there is a timer to resume.
+        var pausedByMenu = false;
 
         function formatTime(totalSeconds) {
             var minutes = Math.floor(totalSeconds / 60);
@@ -344,23 +349,50 @@
             renderStats();
         }
 
-        function restartGame() {
-            // *laser-beam-sound*
-            closeMenu();
+        function startTimer() {
+            if (runTimer === null) {
+                runTimer = setInterval(tick, 1000);
+            }
+        }
+
+        function stopTimer() {
             if (runTimer !== null) {
                 clearInterval(runTimer);
+                runTimer = null;
             }
+        }
+
+        // Hide the overlay without touching the timer. Restart uses this
+        // so a paused run is replaced, not resumed underneath the new one.
+        function hideMenu() {
+            menuOverlay.hidden = true;
+            gameContainer.inert = false;
+        }
+
+        function restartGame() {
+            // *laser-beam-sound*
+            hideMenu();
+            pausedByMenu = false;
+            stopTimer();
             score = 0;
             secondsSurvived = 0;
             renderStats();
             gameTitle.textContent = 'NEW RUN';
             messageText.textContent = 'New run started — the neon city awaits. Survive as long as you can, player.';
-            runTimer = setInterval(tick, 1000);
+            startTimer();
         }
 
         function openMenu() {
             // *menu-select-sound*
+            // Pause the run while the menu is open: survival time and
+            // score must not keep growing behind the overlay.
+            if (runTimer !== null) {
+                stopTimer();
+                pausedByMenu = true;
+            }
             menuOverlay.hidden = false;
+            // Keep keyboard and pointer input inside the dialog.
+            gameContainer.inert = true;
             resumeButton.focus();
         }
 
@@ -368,7 +400,11 @@
             if (menuOverlay.hidden) {
                 return;
             }
-            menuOverlay.hidden = true;
+            hideMenu();
+            if (pausedByMenu) {
+                pausedByMenu = false;
+                startTimer();
+            }
             menuButton.focus();
         }
 
@@ -380,9 +416,28 @@
         document.getElementById('menuButton').addEventListener('click', mainMenu);
         document.getElementById('resumeButton').addEventListener('click', closeMenu);
         document.getElementById('menuRestartButton').addEventListener('click', restartGame);
+        // Clicking the dimmed backdrop (not the panel) closes the menu.
+        menuOverlay.addEventListener('click', function (event) {
+            if (event.target === menuOverlay) {
+                closeMenu();
+            }
+        });
         document.addEventListener('keydown', function (event) {
+            if (menuOverlay.hidden) {
+                return;
+            }
             if (event.key === 'Escape') {
                 closeMenu();
+            } else if (event.key === 'Tab') {
+                // Focus trap: aria-modal promises focus stays in the
+                // dialog, so Tab cycles Resume <-> Restart Run.
+                var focusable = [resumeButton, menuRestartButton];
+                var current = focusable.indexOf(document.activeElement);
+                var next = event.shiftKey
+                    ? (current <= 0 ? focusable.length - 1 : current - 1)
+                    : (current === focusable.length - 1 ? 0 : current + 1);
+                event.preventDefault();
+                focusable[next].focus();
             }
         });
     </script>
